@@ -206,7 +206,7 @@ for (const [idx, tokens] of Object.entries(EXTRA_SEARCH)) {
 const LANGS = {en:"en", tc:"zh-Hant", sc:"zh-Hans", hi:"hi"};
 const safeGet = k => { try { return localStorage.getItem(k); } catch { return null; } };
 const safeSet = (k, v) => { try { localStorage.setItem(k, v); } catch {} };
-let lang = (location.hash.match(/lang=(en|tc|sc|hi)/)||[])[1] || safeGet("viral-hep-lang") || "en";
+let lang = (location.hash.match(/lang=(en|tc|sc|hi)/)||[])[1] || (/^(en|tc|sc|hi)$/.test(safeGet("viral-hep-lang")||"") ? safeGet("viral-hep-lang") : "en");
 let filter = "all";
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -228,7 +228,7 @@ function render(){
   const ui = DATA.ui;
   for (const k of ["title","subtitle","disclaimer","basics_h","special_h","checklist_h","urgent_h","ask_h","sources_h","sources_note","evidence_h","fullrefs_h","fullrefs_note","footer","boxed","boxed_explain","trial","trial_explain","jump_drugs","jump_checklist","jump_urgent","search_label"])
     $("#t-"+k).textContent = T(ui[k]);
-  document.title = T(ui.title);
+  document.title = T(ui.title); window.__baseTitle=document.title;
   $("#qjump").setAttribute("aria-label", T(ui.quick_nav));
   $("#filters-bar").setAttribute("aria-label", T(ui.filters_label));
   $("#clearbtn").setAttribute("aria-label", T(ui.clear_search));
@@ -320,7 +320,7 @@ $("#clearbtn").onclick=()=>{ $("#q").value=""; renderDrugs(); $("#q").focus(); }
 document.addEventListener("click", e=>{
   if (e.target && e.target.id === "resetbtn") { $("#q").value=""; filter="all"; renderDrugs(); $("#q").focus(); }
 });
-$("#printbtn").onclick=()=>{document.body.classList.remove("printing-one");window.print();};
+$("#printbtn").onclick=()=>{document.body.classList.remove("printing-one");document.querySelectorAll(".drug.print-target").forEach(c=>c.classList.remove("print-target"));document.title=window.__baseTitle||document.title;window.print();};
 document.addEventListener("click",e=>{
   const btn=e.target.closest("[data-print-card]"); if(!btn) return;
   const card=btn.closest(".drug");
@@ -328,10 +328,11 @@ document.addEventListener("click",e=>{
   card.classList.add("print-target");
   document.body.classList.add("printing-one");
   const title=card.querySelector("h3").textContent.trim();
-  const oldTitle=document.title; document.title=title+" — Viral Hepatitis Medication Guide";
-  const cleanup=()=>{document.body.classList.remove("printing-one");card.classList.remove("print-target");document.title=oldTitle;window.removeEventListener("afterprint",cleanup);};
+  document.title=title+" — Viral Hepatitis Medication Guide";
+  let cleaned=false, fallback=null;
+  const cleanup=()=>{if(cleaned)return;cleaned=true;if(fallback)clearTimeout(fallback);document.body.classList.remove("printing-one");card.classList.remove("print-target");document.title=window.__baseTitle||document.title;window.removeEventListener("afterprint",cleanup);};
   window.addEventListener("afterprint",cleanup);
-  setTimeout(()=>{window.print();},50);
+  setTimeout(()=>{try{window.print();}catch(_){cleanup();return;} fallback=setTimeout(cleanup,300000);},50);
 });
 render();
 </script>
